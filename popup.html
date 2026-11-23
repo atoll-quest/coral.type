@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>PearType</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="brand-header">
+    <div class="brand-row">
+      <img src="icons/icon-48.png" width="24" height="24" alt="">
+      <h1>PearType</h1>
+    </div>
+    <div class="tabs" role="tablist" aria-label="PearType sections">
+      <button id="tabEditor" type="button" role="tab" aria-selected="true" aria-controls="editorPanel">Current site</button>
+      <button id="tabSaved" type="button" role="tab" aria-selected="false" aria-controls="savedPanel" tabindex="-1">
+        Saved <span id="navCount" class="tab-counter">0</span>
+      </button>
+    </div>
+    <span id="extensionVersion" class="extension-version"></span>
+  </header>
+
+  <main class="main-scroll" id="mainScroll">
+    <section id="editorPanel" role="tabpanel" aria-labelledby="tabEditor">
+      <div class="site-banner">
+        <div class="site-name-wrap">
+          <span id="siteContext" class="field-label">Current website</span>
+          <strong id="editingHost" class="site-domain">Checking current tab…</strong>
+        </div>
+        <span id="siteState" class="site-state" hidden></span>
+      </div>
+      <button type="button" id="backToCurrent" class="text-action" hidden>Return to current tab</button>
+      <p id="unsupported" class="notice" hidden>Open an HTTP or HTTPS website to customize its font.</p>
+
+      <div id="editorFields" hidden>
+        <section class="preview" aria-labelledby="previewHeading">
+          <div class="preview-head">
+            <h2 id="previewHeading">Live preview</h2>
+            <span id="previewFamily" class="preview-family"></span>
+          </div>
+          <div id="preview">
+            <span class="specimen-glyph" aria-hidden="true">Aa</span>
+            <div class="specimen-text">
+              <p id="previewSample" class="sample">Sphinx of black quartz, judge my vow.</p>
+              <p class="preview-small">0123456789</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="editor-section" aria-label="Font settings">
+          <label class="enable-switch-row" for="enabled">
+            <span>Custom typography</span>
+            <span class="switch-container">
+              <input id="enabled" type="checkbox" role="switch">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <div class="font-fields">
+            <label class="field-label">
+              Search fonts
+              <input type="search" id="fontSearch" placeholder="Filter by name" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="field-label">
+              Font family
+              <select id="font"></select>
+            </label>
+          </div>
+          <div class="font-tools">
+            <p class="font-status" id="fontStatus" aria-live="polite">Loading installed fonts…</p>
+            <details class="manual-details">
+              <summary>Enter font manually</summary>
+              <div class="manual-row">
+                <input id="custom" type="text" maxlength="120" spellcheck="false" placeholder="e.g. IBM Plex Sans" aria-label="Custom font name">
+                <button id="applyCustom" type="button" class="outline-btn">Use font</button>
+              </div>
+            </details>
+          </div>
+        </section>
+
+        <section class="editor-section" aria-label="Typography controls">
+          <div class="control-grid">
+            <div class="control">
+              <div class="control-top"><label for="size">Text size</label><output id="sizeValue" for="size">100%</output></div>
+              <div class="range-ruler size-ruler">
+                <input id="size" type="range" min="90" max="115" step="5" value="100">
+              </div>
+            </div>
+            <div class="control">
+              <div class="control-top"><label for="spacing">Letter spacing</label><output id="spacingValue" for="spacing">0 px</output></div>
+              <div class="range-ruler spacing-ruler">
+                <input id="spacing" type="range" min="-0.5" max="2" step="0.25" value="0">
+              </div>
+            </div>
+          </div>
+          <label class="weight-field">
+            Font weight
+            <select id="weight">
+              <option value="default">Keep website default</option>
+              <option value="400">Regular · 400</option>
+              <option value="500">Medium · 500</option>
+              <option value="600">Semibold · 600</option>
+              <option value="700">Bold · 700</option>
+            </select>
+          </label>
+        </section>
+      </div>
+    </section>
+
+    <section id="savedPanel" role="tabpanel" aria-labelledby="tabSaved" hidden>
+      <h2 class="saved-heading">Saved websites</h2>
+      <input id="siteSearch" type="search" placeholder="Filter by hostname" aria-label="Search saved websites">
+      <div id="savedList" class="saved-list"></div>
+      <div id="emptyState" class="empty-state" hidden>
+        <strong>No saved websites</strong>
+        <p>Apply a font on a site to save it here.</p>
+      </div>
+      <div class="backup-actions">
+        <button id="exportSettings" class="outline-btn" type="button">Export JSON</button>
+        <button id="importSettings" class="outline-btn" type="button">Import JSON</button>
+        <input id="importFile" type="file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+  </main>
+
+  <div class="action-bar" id="actionBar">
+    <p class="action-status" id="saveStatus" aria-live="polite">Checking settings…</p>
+    <div class="action-buttons">
+      <button id="reset" type="button" class="outline-btn" title="Restore this website’s original font" disabled>Reset</button>
+      <button id="applyChanges" type="button" class="primary-action" disabled><span id="applyText">Apply changes</span></button>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
