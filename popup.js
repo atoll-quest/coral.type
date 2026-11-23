@@ -1,12 +1,28 @@
 /* PearType — per-website typography. Local storage schema compatible with Cra Font Changer v1.3. */
 'use strict';
 
+const extensionApi = globalThis.browser ?? globalThis.chrome;
+const chromiumFontSettings = globalThis.chrome?.fontSettings;
 const $ = id => document.getElementById(id);
 const DEFAULTS = Object.freeze({enabled: true, font: 'Arial', size: 100, sizeMode: 'safe-v3', weight: 'default', spacing: 0});
 const FALLBACK_FONTS = ['Arial', 'Helvetica Neue', 'Inter', 'Roboto', 'Georgia', 'Times New Roman', 'Verdana', 'Menlo', 'SF Pro Display', 'Open Sans', 'Atkinson Hyperlegible', 'Fira Sans', 'JetBrains Mono'];
+const LOCAL_FONT_CANDIDATES = [
+  ...FALLBACK_FONTS,
+  'Aptos', 'Arial Black', 'Arial Narrow', 'Avenir', 'Avenir Next', 'Baskerville',
+  'Calibri', 'Cambria', 'Candara', 'Cascadia Code', 'Century Gothic', 'Charter',
+  'Comic Sans MS', 'Consolas', 'Courier New', 'DejaVu Sans', 'DejaVu Serif',
+  'DIN Alternate', 'Fira Code', 'Franklin Gothic Medium', 'Garamond', 'Geneva',
+  'Gill Sans', 'Helvetica', 'Hoefler Text', 'IBM Plex Mono', 'IBM Plex Sans',
+  'Impact', 'Intern', 'Liberation Mono', 'Liberation Sans', 'Liberation Serif',
+  'Lucida Console', 'Lucida Grande', 'Luminari', 'Monaco', 'Montserrat',
+  'New York', 'Noto Sans', 'Noto Sans Mono', 'Noto Serif', 'Palatino', 'Poppins',
+  'SF Pro Text', 'Segoe UI', 'Source Sans 3', 'Source Serif 4', 'Tahoma',
+  'Trebuchet MS', 'Ubuntu', 'Ubuntu Mono'
+];
 const VALID_HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/i;
 const COMPARABLE = ['enabled', 'font', 'size', 'weight', 'spacing'];
 let activeHost = '';
+let activeTabId;
 let editingHost = '';
 let sites = {};
 let catalog = [];
@@ -15,6 +31,7 @@ let draft = {...DEFAULTS};
 let baseline = {...DEFAULTS};
 let initialized = false;
 let applying = false;
+let reloading = false;
 let lastWrite = Promise.resolve();
 
 const safeFont = value => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 120) : '';
@@ -38,7 +55,7 @@ function isDirty() { return !!editingHost && (!Object.prototype.hasOwnProperty.c
 function cloneConfig(host) { return normalizedSite(sites[host] || DEFAULTS); }
 function queueSave() {
   const snapshot = structuredClone(sites);
-  lastWrite = lastWrite.catch(() => {}).then(() => chrome.storage.local.set({sites: snapshot}));
+  lastWrite = lastWrite.catch(() => {}).then(() => extensionApi.storage.local.set({sites: snapshot}));
   return lastWrite;
 }
 function setStatus(value, state = '') {
@@ -61,7 +78,14 @@ function setPage(next) {
 }
 function fontOptions(selected, search = '') {
   const merged = new Map();
-  for (const name of FALLBACK_FONTS) merged.set(name.toLowerCase(), {value: name, label: name});
+  if (chromiumFontSettings || !catalog.length) {
+    for (const name of FALLBACK_FONTS) merged.set(name.toLowerCase(), {value: name, label: name});
+  }
+  if (!chromiumFontSettings) {
+    for (const site of Object.values(sites)) {
+      if (site.font) merged.set(site.font.toLowerCase(), {value: site.font, label: site.font});
+    }
+  }
   for (const font of catalog) merged.set(font.fontId.toLowerCase(), {value: font.fontId, label: font.displayName || font.fontId});
   if (selected && !merged.has(selected.toLowerCase())) merged.set(selected.toLowerCase(), {value: selected, label: selected});
   const needle = search.toLocaleLowerCase().trim();
@@ -82,20 +106,21 @@ function updatePreview() {
   $('preview').style.fontFamily = `${JSON.stringify(font)}, Arial, sans-serif`;
   $('preview').style.letterSpacing = `${draft.spacing}px`;
   $('preview').style.fontWeight = draft.weight === 'default' ? 'normal' : String(draft.weight);
-  $('previewSample').style.fontSize = `${26 * draft.size / 100}px`;
+  $('preview').style.setProperty('--preview-scale', draft.size / 100);
   $('sizeValue').textContent = `${draft.size}%`;
   $('spacingValue').textContent = `${draft.spacing} px`;
 }
 function renderStateBadge() {
   const entry = sites[editingHost];
   const state = $('siteState');
-  state.textContent = !entry ? 'Original' : entry.enabled ? 'Active' : 'Paused';
+  state.textContent = !entry ? 'Original typography' : entry.enabled ? 'Active' : 'Paused';
   state.classList.toggle('active', entry?.enabled === true);
 }
 function updateButtonState() {
   const dirty = isDirty();
   $('applyChanges').disabled = !editingHost || !dirty || applying;
   $('reset').disabled = !editingHost || applying || (!sites[editingHost] && !valuesChanged());
+  $('reloadPage').disabled = !initialized || activeTabId === undefined || editingHost !== activeHost || applying || reloading;
   if (!initialized) return;
   if (!editingHost) {
     setStatus('');
@@ -114,11 +139,13 @@ function renderEditor() {
   const hasHost = !!editingHost;
   const editingSavedSite = hasHost && editingHost !== activeHost;
   $('siteContext').textContent = editingSavedSite ? 'Saved website' : 'Current website';
+  $('siteContext').hidden = !editingSavedSite;
   $('editingHost').textContent = editingHost || 'No website selected';
   $('backToCurrent').hidden = !activeHost || !editingSavedSite;
   $('unsupported').hidden = hasHost;
   $('editorFields').hidden = !hasHost;
   $('siteState').hidden = !hasHost;
+  $('enableSwitch').hidden = !hasHost;
   renderStateBadge();
   if (hasHost) {
     baseline = cloneConfig(editingHost);
@@ -241,10 +268,26 @@ function renderSaved() {
     $('savedList').append(row);
   }
 }
+async function listAccessibleFonts() {
+  const probes = LOCAL_FONT_CANDIDATES.map(async name => {
+    // local() resolves font face names, so check the usual names for a family's regular face.
+    const names = [name, `${name} Regular`, `${name.replaceAll(' ', '')}-Regular`];
+    const sources = names.map(face => `local(${JSON.stringify(face)})`).join(', ');
+    await new FontFace('PearTypeFontProbe', sources).load();
+    return {fontId: name, displayName: name};
+  });
+  const results = await Promise.allSettled(probes);
+  catalog = results.filter(result => result.status === 'fulfilled').map(result => result.value);
+  $('fontStatus').textContent = catalog.length
+    ? `${catalog.length} common fonts found`
+    : 'Suggested fonts';
+  fontOptions(draft.font, $('fontSearch').value);
+}
+
 async function listInstalledFonts() {
-  const api = chrome.fontSettings?.getFontList;
+  const api = chromiumFontSettings?.getFontList;
   if (typeof api !== 'function') {
-    $('fontStatus').textContent = 'Use manual entry for installed fonts.';
+    await listAccessibleFonts();
     return;
   }
   try {
@@ -252,7 +295,7 @@ async function listInstalledFonts() {
       let settled = false;
       const done = value => { if (!settled) { settled = true; resolve(value); } };
       try {
-        const response = api.call(chrome.fontSettings, items => {
+        const response = api.call(chromiumFontSettings, items => {
           if (chrome.runtime.lastError) {
             if (!settled) { settled = true; reject(new Error(chrome.runtime.lastError.message)); }
             return;
@@ -270,13 +313,39 @@ async function listInstalledFonts() {
     $('fontStatus').textContent = 'Use manual entry for installed fonts.';
   }
 }
-async function activeTabHostname() {
+function tabHostname(tab) {
   try {
-    let tabs = await chrome.tabs.query({active: true, currentWindow: true});
-    if (!tabs.length) tabs = await chrome.tabs.query({active: true, lastFocusedWindow: true});
-    const url = new URL(tabs[0]?.url || tabs[0]?.pendingUrl || '');
+    const url = new URL(tab?.url || tab?.pendingUrl || '');
     return ['http:', 'https:'].includes(url.protocol) ? url.hostname.toLowerCase() : '';
   } catch { return ''; }
+}
+async function findActiveTab() {
+  try {
+    let tabs = await extensionApi.tabs.query({active: true, currentWindow: true});
+    if (!tabs.length) tabs = await extensionApi.tabs.query({active: true, lastFocusedWindow: true});
+    return tabs[0];
+  } catch { return undefined; }
+}
+async function reloadCurrentPage() {
+  if ($('reloadPage').disabled) return;
+  reloading = true;
+  updateButtonState();
+  let errorMessage = '';
+  try {
+    const tab = await extensionApi.tabs.get(activeTabId);
+    if (!tab.active || tabHostname(tab) !== activeHost) {
+      errorMessage = 'The current tab changed. Reopen PearType to reload it.';
+    } else {
+      await extensionApi.tabs.reload(activeTabId);
+    }
+  } catch (error) {
+    console.warn('[PearType] Could not reload the current tab', error);
+    errorMessage = 'Could not reload the page. Please try again.';
+  } finally {
+    reloading = false;
+    updateButtonState();
+    if (errorMessage) setStatus(errorMessage, 'error');
+  }
 }
 function downloadSettings() {
   const payload = JSON.stringify({app: 'PearType', version: 4, exportedAt: new Date().toISOString(), sites}, null, 2);
@@ -346,6 +415,7 @@ function useManualFont() {
 $('applyCustom').addEventListener('click', useManualFont);
 $('custom').addEventListener('keydown', event => { if (event.key === 'Enter') useManualFont(); });
 $('applyChanges').addEventListener('click', applyChanges);
+$('reloadPage').addEventListener('click', reloadCurrentPage);
 $('reset').addEventListener('click', async () => {
   if (!editingHost || applying) return;
   if (!sites[editingHost]) { renderEditor(); return; }
@@ -365,18 +435,31 @@ $('exportSettings').addEventListener('click', downloadSettings);
 $('importSettings').addEventListener('click', () => $('importFile').click());
 $('importFile').addEventListener('change', async () => { await importSettings($('importFile').files?.[0]); $('importFile').value = ''; });
 
+if (location.protocol === 'moz-extension:') {
+  const manualFont = $('manualFont');
+  $('fontFields').before(manualFont);
+  $('fontSearchField').hidden = true;
+  manualFont.open = true;
+  manualFont.classList.add('manual-font-first');
+  manualFont.querySelector('summary').hidden = true;
+  $('manualFontLabel').hidden = false;
+  $('custom').placeholder = 'e.g. Intern';
+}
+
 (async () => {
-  const {version} = chrome.runtime.getManifest();
+  const {version} = extensionApi.runtime.getManifest();
   $('extensionVersion').textContent = `v${version.replace(/^(\d+\.\d+)\.0$/, '$1')}`;
-  activeHost = await activeTabHostname();
+  const tab = await findActiveTab();
+  activeHost = tabHostname(tab);
+  if (activeHost && Number.isInteger(tab?.id)) activeTabId = tab.id;
   editingHost = activeHost;
-  const stored = await chrome.storage.local.get(['sites', 'craFontChangerMigratedV13']);
+  const stored = await extensionApi.storage.local.get(['sites', 'craFontChangerMigratedV13']);
   const legacy = !stored.craFontChangerMigratedV13;
   const raw = stored.sites && typeof stored.sites === 'object' && !Array.isArray(stored.sites) ? stored.sites : {};
   for (const [host, config] of Object.entries(raw)) {
     if (validateHost(host) && config && typeof config === 'object' && !Array.isArray(config)) sites[host.toLowerCase()] = normalizedSite(config, legacy);
   }
-  if (legacy) await chrome.storage.local.set({sites, craFontChangerMigratedV13: true});
+  if (legacy) await extensionApi.storage.local.set({sites, craFontChangerMigratedV13: true});
   initialized = true;
   updateNavCount();
   renderEditor();

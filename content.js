@@ -4,9 +4,11 @@
   if (globalThis.__craFontChangerV13) return;
   globalThis.__craFontChangerV13 = true;
 
+  const extensionApi = globalThis.browser ?? globalThis.chrome;
   const STYLE_ID = 'cra-font-changer-v13-style';
   const HOST = location.hostname.toLowerCase();
-  const EXCLUDED = ':is(svg, svg *, pre, pre *, code, code *, kbd, kbd *, samp, samp *, [class*="icon" i], [class*="icon" i] *, [class*="emoji" i], [class*="emoji" i] *, [class*="symbol" i], [class*="symbol" i] *, [class*="lucide" i], [class*="lucide" i] *, [data-icon], [data-icon] *, [aria-hidden="true"], [aria-hidden="true"] *, [role="img"], [role="img"] *)';
+  // Dialogs can mark a whole visible background aria-hidden. Only exclude the marked element itself.
+  const EXCLUDED = ':is(svg, svg *, pre, pre *, code, code *, kbd, kbd *, samp, samp *, [class*="icon" i], [class*="icon" i] *, [class*="emoji" i], [class*="emoji" i] *, [class*="symbol" i], [class*="symbol" i] *, [class*="lucide" i], [class*="lucide" i] *, [data-icon], [data-icon] *, [aria-hidden="true"], [role="img"], [role="img"] *)';
 
   let running = false;
   let mainStyle = null;
@@ -167,7 +169,7 @@
   async function refresh() {
     const request = ++requestId;
     try {
-      const saved = await chrome.storage.local.get('sites');
+      const saved = await extensionApi.storage.local.get('sites');
       if (request !== requestId) return;
       const sites = saved.sites && typeof saved.sites === 'object' ? saved.sites : {};
       apply(Object.prototype.hasOwnProperty.call(sites, HOST) ? sites[HOST] : null);
@@ -177,7 +179,7 @@
     }
   }
 
-  chrome.storage.onChanged.addListener((changes, area) => {
+  extensionApi.storage.onChanged.addListener((changes, area) => {
     if (area === 'local' && changes.sites) refresh();
   });
   refresh();

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "PearType",
   "short_name": "PearType",
-  "version": "1.7.0",
+  "version": "1.9.2",
   "description": "A private, per-website font changer with installed fonts, previews, and explicit Apply confirmation.",
   "permissions": ["storage", "activeTab", "fontSettings"],
   "host_permissions": ["http://*/*", "https://*/*"],
