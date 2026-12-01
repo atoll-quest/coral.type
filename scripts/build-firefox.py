@@ -7,7 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-GECKO_ID = "coraltype@doame.github.io"
+GECKO_ID = "coral.type@doame.github.io"
 GECKO_MIN_VERSION = "140.0"
 
 EXTENSION_FILES = (
@@ -50,7 +50,7 @@ def build(output_dir: Path = DIST) -> Path:
     source_manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
     manifest = build_firefox_manifest(source_manifest)
     output_dir.mkdir(parents=True, exist_ok=True)
-    output = output_dir / f"coraltype-v{manifest['version']}-firefox.zip"
+    output = output_dir / f"coral.type-v{manifest['version']}-firefox.zip"
     files = {name: (ROOT / name).read_bytes() for name in EXTENSION_FILES}
     with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=9) as archive:
         archive.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")

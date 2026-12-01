@@ -21,7 +21,7 @@ def build_chromium(extension_files: tuple[str, ...], output_dir: Path = DIST) ->
     manifest_raw = (ROOT / "manifest.json").read_text(encoding="utf-8")
     manifest = json.loads(manifest_raw)
     output_dir.mkdir(parents=True, exist_ok=True)
-    output = output_dir / f"coraltype-v{manifest['version']}-chromium.zip"
+    output = output_dir / f"coral.type-v{manifest['version']}-chromium.zip"
     with ZipFile(output, "w", ZIP_DEFLATED, compresslevel=9) as archive:
         archive.writestr("manifest.json", manifest_raw)
         for name in extension_files:

@@ -1,6 +1,6 @@
 /* Styling informed by unslop by Damir Sokolovsky (@heydamir), CC BY 4.0. */
 @font-face {
-  font-family: "coraltype ui";
+  font-family: "coral.type ui";
   src: url("fonts/JetBrainsMono-Variable.ttf") format("truetype");
   font-weight: 100 800;
   font-display: swap;
@@ -46,7 +46,7 @@ body {
   width: 100%;
   max-height: 600px;
   color: var(--text);
-  font-family: "coraltype ui", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "coral.type ui", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
   line-height: 1.35;
   font-variant-ligatures: none;

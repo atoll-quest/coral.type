@@ -1,4 +1,4 @@
-# coraltype
+# coral.type
 
 A private, open-source, per-website font changer for Chromium-based browsers and Firefox.
 
@@ -18,14 +18,14 @@ A private, open-source, per-website font changer for Chromium-based browsers and
 
 ### Chromium (Chrome, Brave, Edge, Arc, Vivaldi, etc.)
 
-1. Download `coraltype-v2.1.1-chromium.zip` from Releases (or build it from source) and extract it, **or** clone this repository directly.
+1. Download `coral.type-v2.1.1-chromium.zip` from Releases (or build it from source) and extract it, **or** clone this repository directly.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder (or the repository root).
 
 ### Firefox
 
-1. Download `coraltype-v2.1.1-firefox.zip` from Releases (or run `python3 scripts/build-firefox.py`).
-2. For temporary local testing, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select `coraltype-v2.1.1-firefox.zip` (or the unpacked `manifest.json`).
+1. Download `coral.type-v2.1.1-firefox.zip` from Releases (or run `python3 scripts/build-firefox.py`).
+2. For temporary local testing, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select `coral.type-v2.1.1-firefox.zip` (or the unpacked `manifest.json`).
 3. For permanent installation, install the signed package from Mozilla Add-ons (AMO).
 
 > **Note for Firefox:** Firefox does not expose `fontSettings.getFontList`, so use the **Enter font manually** field or the built-in font list to pick fonts installed on your system.
@@ -43,13 +43,13 @@ python3 scripts/build-firefox.py
 ```
 
 Packages are written to `dist/`:
-- `dist/coraltype-v2.1.1-chromium.zip`
-- `dist/coraltype-v2.1.1-firefox.zip`
+- `dist/coral.type-v2.1.1-chromium.zip`
+- `dist/coral.type-v2.1.1-firefox.zip`
 
 ## Usage
 
 1. Open any `http://` or `https://` website.
-2. Open **coraltype** from the toolbar and pick a font (or type a family name manually).
+2. Open **coral.type** from the toolbar and pick a font (or type a family name manually).
 3. Adjust text size (`90%–115%`), letter spacing (`-0.5 px` to `2 px`), or font weight, and inspect the live preview.
 4. Press **Apply changes**. Only that exact hostname is customized (`www.example.com` and `example.com` are tracked separately).
 5. Press **Reset** to restore the site's original font, or pause/resume sites from the **Saved** tab.

@@ -1,4 +1,4 @@
-/* coraltype — per-website typography popup controller. */
+/* coral.type — per-website typography popup controller. */
 'use strict';
 
 const $ = (id) => document.getElementById(id);
@@ -56,7 +56,7 @@ function queueSave() {
         try {
           await chrome.storage.sync.set({ sites: snapshot });
         } catch (syncErr) {
-          console.warn('[coraltype] Sync storage write failed (quota?):', syncErr);
+          console.warn('[coral.type] Sync storage write failed (quota?):', syncErr);
         }
       }
     });
@@ -277,7 +277,7 @@ function sendLivePreview(config) {
   try {
     chrome.tabs.sendMessage(
       activeTabId,
-      { type: 'coraltype-preview', config },
+      { type: 'coral.type-preview', config },
       () => {
         if (chrome.runtime.lastError) {
           /* tab may not have content script */
@@ -394,7 +394,7 @@ async function applyChanges() {
   } catch (error) {
     if (previous) sites[host] = previous;
     else delete sites[host];
-    console.error('[coraltype] Could not save site settings', error);
+    console.error('[coral.type] Could not save site settings', error);
     errorMessage = 'Could not save. Please try again.';
   } finally {
     applying = false;
@@ -430,7 +430,7 @@ async function performUndo() {
     setStatus('Undone last action');
   } catch (error) {
     if (current) sites[host] = current;
-    console.error('[coraltype] Undo failed', error);
+    console.error('[coral.type] Undo failed', error);
     setStatus('Could not undo', 'error');
   } finally {
     applying = false;
@@ -658,12 +658,12 @@ async function reloadCurrentPage() {
   try {
     const tab = await chrome.tabs.get(activeTabId);
     if (!tab.active || tabHostname(tab) !== activeHost) {
-      errorMessage = 'The current tab changed. Reopen coraltype to reload it.';
+      errorMessage = 'The current tab changed. Reopen coral.type to reload it.';
     } else {
       await chrome.tabs.reload(activeTabId);
     }
   } catch (error) {
-    console.warn('[coraltype] Could not reload the current tab', error);
+    console.warn('[coral.type] Could not reload the current tab', error);
     errorMessage = 'Could not reload the page. Please try again.';
   } finally {
     reloading = false;
@@ -676,14 +676,14 @@ async function reloadCurrentPage() {
 
 function downloadSettings() {
   const payload = JSON.stringify(
-    { app: 'coraltype', version: 5, exportedAt: new Date().toISOString(), sites, favoriteFonts, recentFonts },
+    { app: 'coral.type', version: 5, exportedAt: new Date().toISOString(), sites, favoriteFonts, recentFonts },
     null,
     2
   );
   const url = URL.createObjectURL(new Blob([payload], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'coraltype-settings.json';
+  link.download = 'coral.type-settings.json';
   document.body.append(link);
   link.click();
   link.remove();
@@ -728,7 +728,7 @@ async function importSettings(file) {
     updateStorageUsage();
     alert(`Imported ${count} saved websites.`);
   } catch {
-    alert('Cannot import this file. Check that it is a coraltype JSON backup.');
+    alert('Cannot import this file. Check that it is a coral.type JSON backup.');
   }
 }
 
@@ -920,7 +920,7 @@ $('importFile').addEventListener('change', async () => {
   listInstalledFonts();
   updateStorageUsage();
 })().catch((error) => {
-  console.error('[coraltype] Could not initialize', error);
+  console.error('[coral.type] Could not initialize', error);
   $('editingHost').textContent = 'Unable to read settings';
-  setStatus('Could not initialize coraltype', 'error');
+  setStatus('Could not initialize coral.type', 'error');
 });

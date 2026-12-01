@@ -1,4 +1,4 @@
-/* coraltype — shared utilities loaded before popup.js and content.js. */
+/* coral.type — shared utilities loaded before popup.js and content.js. */
 'use strict';
 
 // eslint-disable-next-line no-unused-vars

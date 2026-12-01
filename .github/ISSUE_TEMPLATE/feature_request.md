@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an improvement for coraltype
+about: Suggest an improvement for coral.type
 title: "[feature] "
 labels: enhancement
 ---

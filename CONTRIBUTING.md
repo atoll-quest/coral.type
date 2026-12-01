@@ -1,6 +1,6 @@
-# Contributing to coraltype
+# Contributing to coral.type
 
-Thanks for your interest in contributing to **coraltype**!
+Thanks for your interest in contributing to **coral.type**!
 
 ## Project structure
 
@@ -22,7 +22,7 @@ No build step or bundler is required for Chromium:
 
 For Firefox:
 
-1. Run `python3 scripts/build-firefox.py` to generate `dist/coraltype-v<version>-firefox.zip`.
+1. Run `python3 scripts/build-firefox.py` to generate `dist/coral.type-v<version>-firefox.zip`.
 2. Load it in `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**.
 
 ## Code style

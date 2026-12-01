@@ -1,10 +1,10 @@
-/* coraltype — content script. No remote connections or tracking. */
+/* coral.type — content script. No remote connections or tracking. */
 (() => {
   'use strict';
-  if (globalThis.__coraltype) return;
-  globalThis.__coraltype = true;
+  if (globalThis['__coral.type']) return;
+  globalThis['__coral.type'] = true;
 
-  const STYLE_ID = 'coraltype-style';
+  const STYLE_ID = 'coral.type-style';
   const HOST = location.hostname.toLowerCase();
   // Dialogs can mark a whole visible background aria-hidden. Only exclude the marked element itself.
   const EXCLUDED =
@@ -86,7 +86,7 @@
     if (!mainStyle) {
       mainStyle = document.createElement('style');
       mainStyle.id = STYLE_ID;
-      mainStyle.setAttribute('data-coraltype', '');
+      mainStyle.setAttribute('data-coral.type', '');
     }
     if (mainStyle.textContent !== cssDocument) mainStyle.textContent = cssDocument;
     if (!root.contains(mainStyle)) root.appendChild(mainStyle);
@@ -95,7 +95,7 @@
   function ensureShadowRoot(root) {
     if (!running || !root || shadowRoots.has(root)) return;
     const style = document.createElement('style');
-    style.setAttribute('data-coraltype', 'shadow');
+    style.setAttribute('data-coral.type', 'shadow');
     style.textContent = cssShadow;
     root.appendChild(style);
 
@@ -196,14 +196,14 @@
       const sites = saved.sites && typeof saved.sites === 'object' ? saved.sites : {};
       apply(Object.prototype.hasOwnProperty.call(sites, HOST) ? sites[HOST] : null);
     } catch (error) {
-      console.warn('[coraltype] Unable to read settings', error);
+      console.warn('[coral.type] Unable to read settings', error);
       stop();
     }
   }
 
   // Handle live preview from popup
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
-    if (message?.type === 'coraltype-preview') {
+    if (message?.type === 'coral.type-preview') {
       if (message.config) {
         previewMode = true;
         apply(message.config);

@@ -1,13 +1,13 @@
 ---
 name: Bug report
-about: Report a bug in coraltype
+about: Report a bug in coral.type
 title: "[bug] "
 labels: bug
 ---
 
 **Browser & version**
 - Browser (e.g. Chrome 131, Firefox 140, Brave):
-- coraltype version:
+- coral.type version:
 
 **Website (if site-specific)**
 - URL / hostname:

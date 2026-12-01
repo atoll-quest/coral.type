@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "coraltype",
-  "short_name": "coraltype",
+  "name": "coral.type",
+  "short_name": "coral.type",
   "version": "2.1.1",
   "description": "A private, per-website font changer with installed fonts, previews, and explicit Apply confirmation.",
   "permissions": ["storage", "activeTab", "fontSettings", "contextMenus"],
@@ -13,7 +13,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "coraltype — customize this website",
+    "default_title": "coral.type — customize this website",
     "default_icon": {
       "16": "icons/icon-16.png",
       "32": "icons/icon-32.png"
@@ -29,7 +29,7 @@
         "default": "Alt+Shift+F",
         "mac": "Alt+Shift+F"
       },
-      "description": "Toggle coraltype on current site"
+      "description": "Toggle coral.type on current site"
     }
   },
   "content_scripts": [

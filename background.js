@@ -62,7 +62,7 @@ chrome.tabs.onActivated.addListener(async ({ tabId }) => {
     const hostname = getHostname(tab);
     await updateBadge(tabId, hostname);
   } catch (err) {
-    console.error('coraltype: badge update on tab activate failed', err);
+    console.error('coral.type: badge update on tab activate failed', err);
   }
 });
 
@@ -73,7 +73,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
       const hostname = getHostname(tab);
       await updateBadge(tabId, hostname);
     } catch (err) {
-      console.error('coraltype: badge update on tab update failed', err);
+      console.error('coral.type: badge update on tab update failed', err);
     }
   }
 });
@@ -88,7 +88,7 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
       await updateBadge(activeTab.id, hostname);
     }
   } catch (err) {
-    console.error('coraltype: badge update on storage change failed', err);
+    console.error('coral.type: badge update on storage change failed', err);
   }
 });
 
@@ -97,23 +97,23 @@ chrome.storage.onChanged.addListener(async (changes, areaName) => {
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
-      id: 'coraltype-customize',
-      title: "Customize this site's font with coraltype",
+      id: 'coral.type-customize',
+      title: "Customize this site's font with coral.type",
       contexts: ['page'],
     });
   });
 });
 
 chrome.contextMenus.onClicked.addListener(async (info, _tab) => {
-  if (info.menuItemId !== 'coraltype-customize') return;
+  if (info.menuItemId !== 'coral.type-customize') return;
   try {
     if (typeof chrome.action.openPopup === 'function') {
       await chrome.action.openPopup();
     } else {
-      console.log('coraltype: chrome.action.openPopup() not available in this build');
+      console.log('coral.type: chrome.action.openPopup() not available in this build');
     }
   } catch (err) {
-    console.error('coraltype: failed to open popup from context menu', err);
+    console.error('coral.type: failed to open popup from context menu', err);
   }
 });
 
@@ -141,6 +141,6 @@ chrome.commands.onCommand.addListener(async (command) => {
 
     await updateBadge(activeTab.id, hostname);
   } catch (err) {
-    console.error('coraltype: toggle-font command failed', err);
+    console.error('coral.type: toggle-font command failed', err);
   }
 });
