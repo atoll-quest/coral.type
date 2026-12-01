@@ -1,5 +1,7 @@
 # coral.type
 
+> **Heads up:** Everything in this repository is vibe-coded — I don't know how to code. Use it as-is, read the source if you'd like, and pull requests from people who actually know what they're doing are very welcome.
+
 A private, open-source, per-website font changer for Chromium-based browsers and Firefox.
 
 ## Features
@@ -18,21 +20,21 @@ A private, open-source, per-website font changer for Chromium-based browsers and
 
 ### Chromium (Chrome, Brave, Edge, Arc, Vivaldi, etc.)
 
-1. Download `coral.type-v2.1.1-chromium.zip` from Releases (or build it from source) and extract it, **or** clone this repository directly.
+1. Download the Chromium ZIP from Releases (or build it from source) and extract it, **or** clone this repository directly.
 2. Open `chrome://extensions` and enable **Developer mode**.
 3. Click **Load unpacked** and select the extracted folder (or the repository root).
 
 ### Firefox
 
-1. Download `coral.type-v2.1.1-firefox.zip` from Releases (or run `python3 scripts/build-firefox.py`).
-2. For temporary local testing, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select `coral.type-v2.1.1-firefox.zip` (or the unpacked `manifest.json`).
+1. Download the Firefox ZIP from Releases (or run `python3 scripts/build-firefox.py`).
+2. For temporary local testing, open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select the Firefox ZIP (or the unpacked `manifest.json`).
 3. For permanent installation, install the signed package from Mozilla Add-ons (AMO).
 
 > **Note for Firefox:** Firefox does not expose `fontSettings.getFontList`, so use the **Enter font manually** field or the built-in font list to pick fonts installed on your system.
 
 ## Build from source
 
-Requires Python 3.9+ (standard library only, no external dependencies):
+Requires Python 3 (standard library only, no external dependencies):
 
 ```bash
 # Build both Chromium and Firefox packages into dist/
@@ -42,9 +44,7 @@ python3 scripts/build.py
 python3 scripts/build-firefox.py
 ```
 
-Packages are written to `dist/`:
-- `dist/coral.type-v2.1.1-chromium.zip`
-- `dist/coral.type-v2.1.1-firefox.zip`
+Both Chromium and Firefox ZIP packages are written to `dist/`.
 
 ## Usage
 
@@ -68,4 +68,4 @@ Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for developmen
 ## License
 
 MIT License — see [LICENSE](LICENSE).  
-The popup bundles [JetBrains Mono](fonts/OFL-JetBrainsMono.txt) under the SIL Open Font License 1.1.
+The popup bundles [JetBrains Mono](fonts/OFL-JetBrainsMono.txt) under the SIL Open Font License.
