@@ -3,7 +3,7 @@
   "name": "coral.type",
   "short_name": "coral.type",
   "version": "2.1.1",
-  "description": "A private, per-website font changer with installed fonts, previews, and explicit Apply confirmation.",
+  "description": "A per-website font changer with installed fonts, previews, and explicit Apply confirmation.",
   "permissions": ["storage", "activeTab", "fontSettings", "contextMenus"],
   "host_permissions": ["http://*/*", "https://*/*"],
   "icons": {
