@@ -7,7 +7,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
-GECKO_ID = "coral.type@doame.github.io"
+GECKO_ID = "coral.type@atoll-quest.github.io"
 GECKO_MIN_VERSION = "140.0"
 
 EXTENSION_FILES = (
