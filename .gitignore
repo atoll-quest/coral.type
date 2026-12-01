@@ -1,0 +1,18 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Build output & release archives
+dist/
+*.zip
+*.xpi
+*.crx
+
+# Tooling
+node_modules/
+__pycache__/
+*.pyc

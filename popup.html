@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#24251e">
-  <title>PearType</title>
+  <meta name="theme-color" content="#000000">
+  <title>coraltype</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header class="brand-header">
     <div class="brand-row">
-      <img src="icons/icon-48.png" width="24" height="24" alt="">
-      <h1>PearType</h1>
+      <img src="icons/icon-48.png" width="22" height="22" alt="">
+      <h1>coraltype</h1>
     </div>
-    <div class="tabs" role="tablist" aria-label="PearType sections">
+    <div class="tabs" role="tablist" aria-label="coraltype sections">
       <button id="tabEditor" type="button" role="tab" aria-selected="true" aria-controls="editorPanel">Current site</button>
       <button id="tabSaved" type="button" role="tab" aria-selected="false" aria-controls="savedPanel" tabindex="-1">
         Saved <span id="navCount" class="tab-counter">0</span>
@@ -25,97 +25,151 @@
   <main class="main-scroll" id="mainScroll">
     <section id="editorPanel" role="tabpanel" aria-labelledby="tabEditor">
       <div class="site-banner">
-        <div class="site-name-wrap">
+        <div class="site-card" id="siteCard">
           <span id="siteContext" class="field-label" hidden>Current website</span>
-          <strong id="editingHost" class="site-domain">Checking current tab…</strong>
+          <div class="site-host-row">
+            <svg class="site-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="2" y1="12" x2="22" y2="12"/>
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+            </svg>
+            <strong id="editingHost" class="site-domain">Checking current tab…</strong>
+          </div>
           <span id="siteState" class="site-state" hidden></span>
         </div>
-        <label class="enable-switch-row" id="enableSwitch" for="enabled" hidden>
-          <span>Custom typography</span>
-          <span class="switch-container">
-            <input id="enabled" type="checkbox" role="switch">
-            <span class="switch-track" aria-hidden="true"></span>
-          </span>
-        </label>
+
+        <div class="switches-card" id="switchesCard">
+          <label class="switch-row" id="livePreviewRow" for="livePreview" hidden>
+            <span>Preview on page</span>
+            <span class="switch-container">
+              <input id="livePreview" type="checkbox" role="switch">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+          <label class="switch-row" id="enableSwitch" for="enabled" hidden>
+            <span>Custom typography</span>
+            <span class="switch-container">
+              <input id="enabled" type="checkbox" role="switch">
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+          </label>
+        </div>
       </div>
+
       <button type="button" id="backToCurrent" class="text-action" hidden>Return to current tab</button>
       <p id="unsupported" class="notice" hidden>Open an HTTP or HTTPS website to customize its font.</p>
 
       <div id="editorFields" hidden>
-        <div class="editor-settings">
-          <section class="editor-section" aria-label="Font settings">
-            <div class="font-fields" id="fontFields">
-              <label class="field-label" id="fontSearchField">
-                Search fonts
-                <input type="search" id="fontSearch" placeholder="Filter by name" autocomplete="off" spellcheck="false">
-              </label>
-              <label class="field-label">
-                Font family
-                <select id="font"></select>
-              </label>
-            </div>
-            <div class="font-tools">
-              <p class="font-status" id="fontStatus" aria-live="polite">Loading installed fonts…</p>
-              <details class="manual-details" id="manualFont">
-                <summary>Enter font manually</summary>
-                <label class="field-label" id="manualFontLabel" for="custom" hidden>Custom font name</label>
-                <div class="manual-row">
-                  <input id="custom" type="text" maxlength="120" spellcheck="false" placeholder="e.g. IBM Plex Sans" aria-label="Custom font name">
-                  <button id="applyCustom" type="button" class="outline-btn">Use font</button>
-                </div>
-              </details>
-            </div>
-          </section>
-
-          <section class="editor-section" aria-label="Typography controls">
-            <div class="control-grid">
-              <div class="control">
-                <div class="control-top"><label for="size">Text size</label><output id="sizeValue" for="size">100%</output></div>
-                <div class="range-ruler size-ruler">
-                  <input id="size" type="range" min="90" max="115" step="5" value="100">
-                </div>
-              </div>
-              <div class="control">
-                <div class="control-top"><label for="spacing">Letter spacing</label><output id="spacingValue" for="spacing">0 px</output></div>
-                <div class="range-ruler spacing-ruler">
-                  <input id="spacing" type="range" min="-0.5" max="2" step="0.25" value="0">
-                </div>
-              </div>
-            </div>
-            <label class="weight-field">
-              Font weight
-              <select id="weight">
-                <option value="default">Keep website default</option>
-                <option value="400">Regular · 400</option>
-                <option value="500">Medium · 500</option>
-                <option value="600">Semibold · 600</option>
-                <option value="700">Bold · 700</option>
-              </select>
+        <div class="editor-settings-col">
+          <div class="font-fields">
+            <label class="field-label" for="fontSearch">
+              Search fonts
+              <input type="search" id="fontSearch" placeholder="Filter by name…" autocomplete="off" spellcheck="false">
             </label>
-          </section>
+            <label class="field-label">
+              Font family
+              <div class="font-dropdown" id="fontDropdown">
+                <button type="button" class="font-dropdown-trigger" id="fontDropdownTrigger" aria-haspopup="listbox" aria-expanded="false">Arial</button>
+                <div class="font-dropdown-list" id="fontDropdownList" role="listbox" hidden></div>
+              </div>
+            </label>
+          </div>
+
+          <div class="font-tools">
+            <p class="font-status" id="fontStatus" aria-live="polite">Loading installed fonts…</p>
+            <details class="manual-details">
+              <summary>Enter font manually</summary>
+              <div class="manual-row">
+                <input id="custom" type="text" maxlength="120" spellcheck="false" placeholder="e.g. IBM Plex Sans" aria-label="Custom font name">
+                <button id="applyCustom" type="button" class="outline-btn">Use font</button>
+              </div>
+            </details>
+          </div>
+
+          <label class="weight-field">
+            Font weight
+            <select id="weight">
+              <option value="default">Keep website default</option>
+              <option value="400">Regular · 400</option>
+              <option value="500">Medium · 500</option>
+              <option value="600">Semibold · 600</option>
+              <option value="700">Bold · 700</option>
+            </select>
+          </label>
+
+          <details class="advanced-details">
+            <summary>Advanced targeting & sync</summary>
+            <div class="advanced-content">
+              <label class="field-label" for="selectorInput">
+                Target specific elements
+                <input id="selectorInput" type="text" class="selector-input" placeholder="e.g. article, .post-content, main" spellcheck="false" maxlength="500">
+              </label>
+              <label class="sync-row" for="syncToggle">
+                <span>Sync across devices</span>
+                <span class="switch-container">
+                  <input id="syncToggle" type="checkbox" role="switch">
+                  <span class="switch-track" aria-hidden="true"></span>
+                </span>
+              </label>
+            </div>
+          </details>
+
+          <div class="control">
+            <div class="control-top">
+              <label for="size">Text size</label>
+              <output id="sizeValue" for="size">100%</output>
+            </div>
+            <div class="range-ruler size-ruler">
+              <input id="size" type="range" min="90" max="115" step="5" value="100">
+            </div>
+          </div>
         </div>
 
-        <section class="preview" aria-labelledby="previewHeading">
-          <div class="preview-head">
-            <h2 id="previewHeading">Live preview</h2>
-            <span id="previewFamily" class="preview-family"></span>
-          </div>
-          <div id="preview">
-            <div class="specimen-text">
-              <p id="previewSample" class="sample">Sphinx of black quartz, judge my vow.</p>
-              <div class="proof-characters">
-                <span class="specimen-glyph">Aa Bb</span>
-                <p class="preview-small">0123456789</p>
+        <div class="editor-preview-col">
+          <section class="preview" aria-labelledby="previewHeading">
+            <div class="preview-head">
+              <h2 id="previewHeading">Live preview</h2>
+              <span id="previewFamily" class="preview-family">Arial</span>
+            </div>
+            <div id="preview">
+              <div class="specimen-text">
+                <p id="previewSample" class="sample" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Preview text" spellcheck="false" title="Type to edit preview text">The quick brown fox jumps over the lazy dog.</p>
+                <div class="proof-characters">
+                  <span class="specimen-glyph">Aa Bb</span>
+                  <span class="preview-small">0123456789</span>
+                </div>
               </div>
             </div>
+          </section>
+
+          <div class="control">
+            <div class="control-top">
+              <label for="spacing">Letter spacing</label>
+              <output id="spacingValue" for="spacing">0 px</output>
+            </div>
+            <div class="range-ruler spacing-ruler">
+              <input id="spacing" type="range" min="-0.5" max="2" step="0.25" value="0">
+            </div>
           </div>
-        </section>
+        </div>
       </div>
     </section>
 
     <section id="savedPanel" role="tabpanel" aria-labelledby="tabSaved" hidden>
       <h2 class="saved-heading">Saved websites</h2>
       <input id="siteSearch" type="search" placeholder="Filter by hostname" aria-label="Search saved websites">
+
+      <div class="select-all-row" id="selectAllRow" hidden>
+        <input type="checkbox" class="bulk-checkbox" id="selectAll">
+        <label for="selectAll">Select all</label>
+      </div>
+
+      <div class="bulk-bar" id="bulkBar" hidden>
+        <button id="bulkEnable" class="outline-btn" type="button">Enable</button>
+        <button id="bulkDisable" class="outline-btn" type="button">Pause</button>
+        <button id="bulkDelete" class="outline-btn" type="button">Delete</button>
+      </div>
+
       <div id="savedList" class="saved-list"></div>
       <div id="emptyState" class="empty-state" hidden>
         <strong>No saved websites</strong>
@@ -126,12 +180,14 @@
         <button id="importSettings" class="outline-btn" type="button">Import JSON</button>
         <input id="importFile" type="file" accept=".json,application/json" hidden>
       </div>
+      <p class="storage-indicator" id="storageUsage"></p>
     </section>
   </main>
 
   <div class="action-bar" id="actionBar">
     <p class="action-status" id="saveStatus" aria-live="polite">Checking settings…</p>
     <div class="action-buttons">
+      <button id="undo" type="button" class="outline-btn undo-btn" title="Undo last change" disabled>Undo</button>
       <button id="reset" type="button" class="outline-btn reset-button" title="Restore this website’s original font" disabled>Reset</button>
       <button id="applyChanges" type="button" class="primary-action" disabled><span id="applyText">Apply changes</span></button>
       <button id="reloadPage" type="button" class="outline-btn reload-button" aria-label="Reload current page" title="Reload current page" disabled>
@@ -141,6 +197,8 @@
       </button>
     </div>
   </div>
+
+  <script src="shared.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
