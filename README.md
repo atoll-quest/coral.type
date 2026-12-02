@@ -1,5 +1,7 @@
 # coral.type
 
+<img src="docs/preview.png" alt="coral.type" width="520">
+
 > **Heads up:** Everything in this repository is vibe-coded — I don't know how to code. Use it as-is, read the source if you'd like, and pull requests from people who actually know what they're doing are very welcome.
 
 An open-source, per-website font changer for Chromium and Gecko based browsers.
