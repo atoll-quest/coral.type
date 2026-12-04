@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.1.4
+
+- **Added vs. System fonts:** Font dropdown and search now partition user-installed & manually-added fonts into **Added fonts** at the top and **System fonts** below, with sticky headers and quick `All` / `Added` / `System` filter tabs.
+- **Keyboard navigation & custom-font management:** Added `↑`/`↓`/`Enter`/`Esc` keyboard navigation in the font dropdown, a `×` button to remove manually-added fonts, and `customFonts` export/import persistence.
+- **Bug fixes (Chromium & Gecko):**
+  - Fixed **Select all** + search in Saved websites so bulk actions only apply to currently visible filtered sites.
+  - Replaced `window.confirm()` / `window.alert()` with inline two-step confirmation (`Confirm?`) so Reset, Remove, and Bulk Delete work reliably inside popups on Firefox / Zen.
+  - Cleared **Preview on page** cleanly on Apply, Reset, Undo, and switching to Edit another saved site.
+  - Completed two-way **Sync across devices** (`chrome.storage.sync` reads & merges on popup open, sync toggle, and background `storage.onChanged`).
+  - Refreshed the editor when modifying sites in Saved, fixed Undo error rollback, validated imported font lists, and scaled dynamic `textContent` updates immediately in `content.js`.
+
 ## v2.1.3
 
 - Fixed **Import JSON** on Chromium and Gecko (Firefox/Zen): clicking **Import JSON** in the popup now opens `coral.type` in a full browser tab so the OS file picker doesn't dismiss the popup before importing, with drag-and-drop, file chooser, paste-JSON support, inline status feedback (no `alert()`), and live updates to the saved counter and editor.

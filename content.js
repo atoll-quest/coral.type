@@ -317,6 +317,8 @@
           if (node.nodeType === Node.ELEMENT_NODE) {
             scanSubtree(node);
             queueScale(node);
+          } else if (node.nodeType === Node.TEXT_NODE && mutation.target?.nodeType === Node.ELEMENT_NODE) {
+            queueScale(mutation.target);
           }
         }
       }
@@ -364,6 +366,8 @@
           if (node.nodeType === Node.ELEMENT_NODE) {
             scanSubtree(node);
             queueScale(node);
+          } else if (node.nodeType === Node.TEXT_NODE && mutation.target?.nodeType === Node.ELEMENT_NODE) {
+            queueScale(mutation.target);
           }
         }
       }

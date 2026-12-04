@@ -78,8 +78,32 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   }
 });
 
-// When stored settings change, re-evaluate the badge for the active tab.
+// When stored settings change, sync remote changes into local (if enabled) and refresh the active tab badge.
 chrome.storage.onChanged.addListener(async (changes, areaName) => {
+  if (areaName === 'sync' && changes.sites?.newValue) {
+    try {
+      const local = await chrome.storage.local.get(['sites', 'useSync']);
+      if (!local.useSync) return;
+      const localSites = local.sites && typeof local.sites === 'object' ? { ...local.sites } : {};
+      const remoteSites = changes.sites.newValue;
+      let changed = false;
+      for (const [host, config] of Object.entries(remoteSites)) {
+        if (!config || typeof config !== 'object') continue;
+        const key = host.toLowerCase();
+        if (!localSites[key] || (config.updatedAt || 0) > (localSites[key].updatedAt || 0)) {
+          localSites[key] = config;
+          changed = true;
+        }
+      }
+      if (changed) {
+        await chrome.storage.local.set({ sites: localSites });
+      }
+    } catch (err) {
+      console.error('coral.type: sync merge failed', err);
+    }
+    return;
+  }
+
   if (areaName !== 'local' || !changes.sites) return;
   try {
     const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -136,8 +160,15 @@ chrome.commands.onCommand.addListener(async (command) => {
 
     // Toggle enabled state
     config.enabled = config.enabled === false; // false → true, true/undefined → false
+    config.updatedAt = Date.now();
     sites[hostname] = config;
     await chrome.storage.local.set({ sites });
+    const { useSync } = await chrome.storage.local.get('useSync');
+    if (useSync && chrome.storage.sync) {
+      try {
+        await chrome.storage.sync.set({ sites });
+      } catch { /* ignore sync quota errors */ }
+    }
 
     await updateBadge(activeTab.id, hostname);
   } catch (err) {

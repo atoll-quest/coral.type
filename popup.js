@@ -20,11 +20,42 @@ let lastWrite = Promise.resolve();
 // New features state
 let favoriteFonts = [];
 let recentFonts = [];
+let customFonts = [];
 let useSync = false;
 let undoState = null;
 let fontDropdownOpen = false;
+let fontFilter = 'all'; // 'all' | 'added' | 'system'
+let highlightedFontIndex = -1;
+let visibleFontValues = [];
 let livePreviewActive = false;
 const selectedSites = new Set();
+const confirmTimers = new WeakMap();
+
+function disarmConfirm(btn) {
+  const timer = confirmTimers.get(btn);
+  if (timer) {
+    clearTimeout(timer);
+    confirmTimers.delete(btn);
+  }
+  if (btn.dataset.origLabel !== undefined) {
+    btn.textContent = btn.dataset.origLabel;
+    delete btn.dataset.origLabel;
+  }
+  btn.classList.remove('confirm-armed');
+}
+
+function requireInlineConfirm(btn, confirmLabel = 'Confirm?') {
+  if (btn.classList.contains('confirm-armed')) {
+    disarmConfirm(btn);
+    return true;
+  }
+  btn.dataset.origLabel = btn.textContent;
+  btn.textContent = confirmLabel;
+  btn.classList.add('confirm-armed');
+  const timer = setTimeout(() => disarmConfirm(btn), 4000);
+  confirmTimers.set(btn, timer);
+  return false;
+}
 
 function valuesChanged() {
   return COMPARABLE.some((key) => baseline[key] !== draft[key]);
@@ -50,6 +81,7 @@ function queueSave() {
         sites: snapshot,
         favoriteFonts,
         recentFonts,
+        customFonts,
         useSync,
       });
       if (useSync && chrome.storage.sync) {
@@ -92,12 +124,14 @@ function setPage(next) {
 
 function closeFontDropdown() {
   fontDropdownOpen = false;
+  highlightedFontIndex = -1;
   $('fontDropdownList').hidden = true;
   $('fontDropdownTrigger').setAttribute('aria-expanded', 'false');
 }
 
 function openFontDropdown() {
   fontDropdownOpen = true;
+  highlightedFontIndex = -1;
   renderFontDropdown();
   $('fontDropdownList').hidden = false;
   $('fontDropdownTrigger').setAttribute('aria-expanded', 'true');
@@ -108,25 +142,104 @@ function toggleFontDropdown() {
   else openFontDropdown();
 }
 
+function isCustomFont(fontName) {
+  const lower = fontName.toLowerCase();
+  return customFonts.some((f) => f.toLowerCase() === lower);
+}
+
 function getAvailableFonts() {
   const map = new Map();
-  for (const name of CT.FALLBACK_FONTS) {
-    map.set(name.toLowerCase(), { value: name, label: name });
+  if (catalog.length > 0) {
+    for (const font of catalog) {
+      const id = font.fontId;
+      const label = font.displayName || id;
+      map.set(id.toLowerCase(), {
+        value: id,
+        label,
+        added: isCustomFont(id) || !CT.isSystemFont(id),
+      });
+    }
+  } else {
+    for (const name of CT.FALLBACK_FONTS) {
+      map.set(name.toLowerCase(), {
+        value: name,
+        label: name,
+        added: isCustomFont(name),
+      });
+    }
   }
-  for (const font of catalog) {
-    const id = font.fontId;
-    const label = font.displayName || id;
-    map.set(id.toLowerCase(), { value: id, label });
+  for (const name of customFonts) {
+    const clean = CT.safeFont(name);
+    if (!clean) continue;
+    map.set(clean.toLowerCase(), { value: clean, label: clean, added: true });
   }
   if (draft.font && !map.has(draft.font.toLowerCase())) {
-    map.set(draft.font.toLowerCase(), { value: draft.font, label: draft.font });
+    map.set(draft.font.toLowerCase(), {
+      value: draft.font,
+      label: draft.font,
+      added: isCustomFont(draft.font) || !CT.isSystemFont(draft.font),
+    });
   }
   return [...map.values()];
+}
+
+function updateFontHighlight(nextIndex) {
+  const items = [...$('fontDropdownList').querySelectorAll('.font-dropdown-item[data-font]')];
+  if (items.length === 0) {
+    highlightedFontIndex = -1;
+    return;
+  }
+  highlightedFontIndex = ((nextIndex % items.length) + items.length) % items.length;
+  items.forEach((item, idx) => {
+    const active = idx === highlightedFontIndex;
+    item.classList.toggle('highlighted', active);
+    if (active) item.scrollIntoView({ block: 'nearest' });
+  });
+}
+
+function removeCustomFont(fontName) {
+  const lower = fontName.toLowerCase();
+  customFonts = customFonts.filter((f) => f.toLowerCase() !== lower);
+  favoriteFonts = favoriteFonts.filter((f) => f.toLowerCase() !== lower);
+  recentFonts = recentFonts.filter((f) => f.toLowerCase() !== lower);
+  renderFontDropdown();
+  updateFontStatusText();
+  queueSave();
+}
+
+function createFilterBar(addedCount, systemCount) {
+  const bar = document.createElement('div');
+  bar.className = 'font-dropdown-filters';
+  bar.setAttribute('role', 'group');
+  bar.setAttribute('aria-label', 'Filter fonts by source');
+
+  const tabs = [
+    { id: 'all', label: `All (${addedCount + systemCount})` },
+    { id: 'added', label: `Added (${addedCount})` },
+    { id: 'system', label: `System (${systemCount})` },
+  ];
+
+  for (const tab of tabs) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'font-filter-btn' + (fontFilter === tab.id ? ' active' : '');
+    btn.textContent = tab.label;
+    btn.setAttribute('aria-pressed', String(fontFilter === tab.id));
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      fontFilter = tab.id;
+      highlightedFontIndex = -1;
+      renderFontDropdown();
+    });
+    bar.appendChild(btn);
+  }
+  return bar;
 }
 
 function renderFontDropdown() {
   const list = $('fontDropdownList');
   list.replaceChildren();
+  visibleFontValues = [];
 
   const search = $('fontSearch').value.trim().toLowerCase();
   let filtered = getAvailableFonts();
@@ -140,50 +253,80 @@ function renderFontDropdown() {
     );
   }
 
-  // Sort helper: favorites first, then alphabetical
+  const allAddedCount = filtered.filter((f) => f.added).length;
+  const allSystemCount = filtered.length - allAddedCount;
+  list.appendChild(createFilterBar(allAddedCount, allSystemCount));
+
+  if (fontFilter === 'added') {
+    filtered = filtered.filter((f) => f.added);
+  } else if (fontFilter === 'system') {
+    filtered = filtered.filter((f) => !f.added);
+  }
+
   const isFav = (f) => favoriteFonts.includes(f.value);
   const isRecent = (f) => recentFonts.includes(f.value);
+  const sortFavThenAlpha = (a, b) => {
+    const aFav = isFav(a);
+    const bFav = isFav(b);
+    if (aFav && !bFav) return -1;
+    if (!aFav && bFav) return 1;
+    return a.label.localeCompare(b.label);
+  };
 
-  // If no search: render Favorites, Recents, and All Groups
+  if (filtered.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'font-dropdown-item';
+    empty.style.color = 'var(--muted)';
+    empty.textContent = 'No matching fonts';
+    list.appendChild(empty);
+    highlightedFontIndex = -1;
+    return;
+  }
+
+  const appendFont = (f) => {
+    visibleFontValues.push(f.value);
+    list.appendChild(createFontItem(f));
+  };
+
+  const addedItems = filtered.filter((f) => f.added).sort(sortFavThenAlpha);
+  const systemPool = filtered.filter((f) => !f.added);
+
+  if (addedItems.length > 0) {
+    list.appendChild(createGroupHeader(`Added fonts · ${addedItems.length}`));
+    addedItems.forEach(appendFont);
+  }
+
   if (!search) {
-    const favItems = filtered.filter(isFav);
-    const recentItems = filtered.filter((f) => !isFav(f) && isRecent(f));
-    const otherItems = filtered.filter((f) => !isFav(f) && !isRecent(f));
+    const favSystem = systemPool.filter(isFav).sort((a, b) => a.label.localeCompare(b.label));
+    const recentSystem = systemPool.filter((f) => !isFav(f) && isRecent(f));
+    const otherSystem = systemPool
+      .filter((f) => !isFav(f) && !isRecent(f))
+      .sort((a, b) => a.label.localeCompare(b.label));
 
-    otherItems.sort((a, b) => a.label.localeCompare(b.label));
-
-    if (favItems.length > 0) {
+    if (favSystem.length > 0) {
       list.appendChild(createGroupHeader('Favorites'));
-      favItems.forEach((f) => list.appendChild(createFontItem(f)));
+      favSystem.forEach(appendFont);
     }
-    if (recentItems.length > 0) {
+    if (recentSystem.length > 0) {
       list.appendChild(createGroupHeader('Recent'));
-      recentItems.forEach((f) => list.appendChild(createFontItem(f)));
+      recentSystem.forEach(appendFont);
     }
-    if (otherItems.length > 0) {
-      list.appendChild(createGroupHeader('All Fonts'));
-      otherItems.forEach((f) => list.appendChild(createFontItem(f)));
+    if (otherSystem.length > 0) {
+      list.appendChild(createGroupHeader(`System fonts · ${otherSystem.length}`));
+      otherSystem.forEach(appendFont);
     }
   } else {
-    // Filtered / searching view: favorites at top, then alphabetical
-    filtered.sort((a, b) => {
-      const aFav = isFav(a);
-      const bFav = isFav(b);
-      if (aFav && !bFav) return -1;
-      if (!aFav && bFav) return 1;
-      return a.label.localeCompare(b.label);
-    });
-
-    if (filtered.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'font-dropdown-item';
-      empty.style.color = 'var(--muted)';
-      empty.textContent = 'No matching fonts';
-      list.appendChild(empty);
-      return;
+    const systemMatches = systemPool.sort(sortFavThenAlpha);
+    if (systemMatches.length > 0) {
+      list.appendChild(createGroupHeader(`System fonts · ${systemMatches.length}`));
+      systemMatches.forEach(appendFont);
     }
+  }
 
-    filtered.forEach((f) => list.appendChild(createFontItem(f)));
+  if (highlightedFontIndex >= 0 && highlightedFontIndex < visibleFontValues.length) {
+    updateFontHighlight(highlightedFontIndex);
+  } else {
+    highlightedFontIndex = -1;
   }
 }
 
@@ -197,6 +340,7 @@ function createGroupHeader(title) {
 function createFontItem(fontObj) {
   const item = document.createElement('div');
   item.className = 'font-dropdown-item';
+  item.dataset.font = fontObj.value;
   if (fontObj.value.toLowerCase() === draft.font.toLowerCase()) {
     item.classList.add('active');
   }
@@ -206,6 +350,23 @@ function createFontItem(fontObj) {
   nameSpan.className = 'font-dropdown-item-name';
   nameSpan.textContent = fontObj.label;
   nameSpan.style.fontFamily = `${JSON.stringify(fontObj.value)}, Arial, sans-serif`;
+
+  const actions = document.createElement('span');
+  actions.className = 'font-dropdown-item-actions';
+
+  if (isCustomFont(fontObj.value)) {
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'remove-custom-font';
+    removeBtn.textContent = '×';
+    removeBtn.title = `Remove ${fontObj.label}`;
+    removeBtn.setAttribute('aria-label', `Remove custom font ${fontObj.label}`);
+    removeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeCustomFont(fontObj.value);
+    });
+    actions.appendChild(removeBtn);
+  }
 
   const starBtn = document.createElement('button');
   starBtn.type = 'button';
@@ -221,8 +382,9 @@ function createFontItem(fontObj) {
     toggleFavorite(fontObj.value);
   });
 
+  actions.appendChild(starBtn);
   item.appendChild(nameSpan);
-  item.appendChild(starBtn);
+  item.appendChild(actions);
 
   item.addEventListener('click', () => {
     selectFont(fontObj.value);
@@ -282,6 +444,22 @@ function sendLivePreview(config) {
         if (chrome.runtime.lastError) {
           /* tab may not have content script */
         }
+      }
+    );
+  } catch { /* ignore */ }
+}
+
+function clearLivePreview() {
+  if (!livePreviewActive) return;
+  livePreviewActive = false;
+  if ($('livePreview')) $('livePreview').checked = false;
+  if (!activeTabId) return;
+  try {
+    chrome.tabs.sendMessage(
+      activeTabId,
+      { type: 'coral.type-preview', config: null },
+      () => {
+        if (chrome.runtime.lastError) { /* ignore */ }
       }
     );
   } catch { /* ignore */ }
@@ -385,6 +563,7 @@ async function applyChanges() {
 
   try {
     await queueSave();
+    clearLivePreview();
     if (host === editingHost) {
       baseline = { ...next };
       draft = { ...next };
@@ -419,6 +598,7 @@ async function performUndo() {
 
   try {
     await queueSave();
+    clearLivePreview();
     undoState = null; // single-level undo consumed
     updateNavCount();
     if (editingHost === host) {
@@ -430,6 +610,7 @@ async function performUndo() {
     setStatus('Undone last action');
   } catch (error) {
     if (current) sites[host] = current;
+    else delete sites[host];
     console.error('[coral.type] Undo failed', error);
     setStatus('Could not undo', 'error');
   } finally {
@@ -447,17 +628,25 @@ function el(tag, cls = '', value) {
   return node;
 }
 
+function getFilteredSavedHosts() {
+  const search = $('siteSearch').value.trim().toLowerCase();
+  return Object.keys(sites).filter((host) => host.toLowerCase().includes(search));
+}
+
 function updateBulkBar() {
+  const visibleHosts = getFilteredSavedHosts();
+  const selectedVisible = visibleHosts.filter((host) => selectedSites.has(host)).length;
   const count = selectedSites.size;
   $('bulkBar').hidden = count === 0;
-  $('selectAllRow').hidden = Object.keys(sites).length === 0;
-  if (count === 0) {
+  $('selectAllRow').hidden = visibleHosts.length === 0;
+  if (selectedVisible === 0) {
     $('selectAll').checked = false;
     $('selectAll').indeterminate = false;
-  } else if (count === Object.keys(sites).length) {
+  } else if (selectedVisible === visibleHosts.length) {
     $('selectAll').checked = true;
     $('selectAll').indeterminate = false;
   } else {
+    $('selectAll').checked = false;
     $('selectAll').indeterminate = true;
   }
 }
@@ -516,9 +705,10 @@ function renderSaved() {
       sites[host] = { ...old, enabled: checkbox.checked, updatedAt: Date.now() };
       try {
         await queueSave();
+        if (editingHost === host) renderEditor();
       } catch (error) {
         sites[host] = old;
-        alert('Could not save these settings.');
+        setImportStatus('Could not save these settings.', true);
       }
       renderSaved();
     });
@@ -529,6 +719,7 @@ function renderSaved() {
     edit.type = 'button';
     edit.setAttribute('aria-label', `Edit settings for ${host}`);
     edit.addEventListener('click', () => {
+      if (host !== editingHost) clearLivePreview();
       editingHost = host;
       renderEditor();
       setPage('editor');
@@ -539,15 +730,19 @@ function renderSaved() {
     remove.type = 'button';
     remove.setAttribute('aria-label', `Remove settings for ${host}`);
     remove.addEventListener('click', async () => {
-      if (!confirm(`Remove all custom typography for ${host}?`)) return;
+      if (!requireInlineConfirm(remove, 'Confirm?')) return;
       undoState = { host, config: structuredClone(sites[host]) };
       delete sites[host];
       selectedSites.delete(host);
       try {
         await queueSave();
+        if (editingHost === host) {
+          clearLivePreview();
+          renderEditor();
+        }
       } catch (error) {
         sites[host] = undoState.config;
-        alert('Could not delete these settings.');
+        setImportStatus('Could not delete these settings.', true);
       }
       renderSaved();
       updateStorageUsage();
@@ -563,26 +758,33 @@ function renderSaved() {
 
 async function bulkToggle(enable) {
   if (selectedSites.size === 0) return;
+  let touchedEditing = false;
   for (const host of selectedSites) {
     if (sites[host]) {
       sites[host] = { ...sites[host], enabled: enable, updatedAt: Date.now() };
+      if (host === editingHost) touchedEditing = true;
     }
   }
   await queueSave();
+  if (touchedEditing) renderEditor();
   renderSaved();
 }
 
 async function bulkDelete() {
   const count = selectedSites.size;
   if (count === 0) return;
-  if (!confirm(`Delete custom typography settings for ${count} selected website${count > 1 ? 's' : ''}?`)) {
-    return;
-  }
+  if (!requireInlineConfirm($('bulkDelete'), `Delete ${count}?`)) return;
+  let touchedEditing = false;
   for (const host of selectedSites) {
+    if (host === editingHost) touchedEditing = true;
     delete sites[host];
   }
   selectedSites.clear();
   await queueSave();
+  if (touchedEditing) {
+    clearLivePreview();
+    renderEditor();
+  }
   renderSaved();
   updateStorageUsage();
 }
@@ -602,10 +804,25 @@ async function updateStorageUsage() {
 
 /* ─── Font Loading ─────────────────────────────────────────── */
 
+function updateFontStatusText() {
+  if (catalog.length) {
+    const available = getAvailableFonts();
+    const addedCount = available.filter((f) => f.added).length;
+    const systemCount = available.length - addedCount;
+    $('fontStatus').textContent = addedCount
+      ? `${addedCount} added · ${systemCount} system fonts`
+      : `${catalog.length} installed font families`;
+  } else {
+    $('fontStatus').textContent = customFonts.length
+      ? `${customFonts.length} added · Use manual entry for more.`
+      : 'Use manual entry for installed fonts.';
+  }
+}
+
 async function listInstalledFonts() {
   const api = chrome.fontSettings?.getFontList;
   if (typeof api !== 'function') {
-    $('fontStatus').textContent = 'Use manual entry for installed fonts.';
+    updateFontStatusText();
     return;
   }
   try {
@@ -620,12 +837,10 @@ async function listInstalledFonts() {
     catalog = Array.isArray(result)
       ? result.filter((x) => typeof x.fontId === 'string' && x.fontId.trim())
       : [];
-    $('fontStatus').textContent = catalog.length
-      ? `${catalog.length} installed font families`
-      : 'Use manual entry for installed fonts.';
+    updateFontStatusText();
     renderFontDropdown();
   } catch {
-    $('fontStatus').textContent = 'Use manual entry for installed fonts.';
+    updateFontStatusText();
   }
 }
 
@@ -676,7 +891,15 @@ async function reloadCurrentPage() {
 
 function downloadSettings() {
   const payload = JSON.stringify(
-    { app: 'coral.type', version: 5, exportedAt: new Date().toISOString(), sites, favoriteFonts, recentFonts },
+    {
+      app: 'coral.type',
+      version: 5,
+      exportedAt: new Date().toISOString(),
+      sites,
+      favoriteFonts,
+      recentFonts,
+      customFonts,
+    },
     null,
     2
   );
@@ -734,15 +957,23 @@ async function importSettingsFromText(text, byteLength) {
       throw new Error('Invalid backup');
     }
     if (Array.isArray(parsed.favoriteFonts)) {
-      favoriteFonts = [...new Set([...favoriteFonts, ...parsed.favoriteFonts])];
+      const validFavs = parsed.favoriteFonts.map((f) => CT.safeFont(f)).filter(Boolean);
+      favoriteFonts = [...new Set([...favoriteFonts, ...validFavs])];
     }
     if (Array.isArray(parsed.recentFonts)) {
-      recentFonts = [...new Set([...recentFonts, ...parsed.recentFonts])].slice(0, 10);
+      const validRecents = parsed.recentFonts.map((f) => CT.safeFont(f)).filter(Boolean);
+      recentFonts = [...new Set([...recentFonts, ...validRecents])].slice(0, 10);
+    }
+    if (Array.isArray(parsed.customFonts)) {
+      const validCustom = parsed.customFonts.map((f) => CT.safeFont(f)).filter(Boolean);
+      customFonts = [...new Set([...customFonts, ...validCustom])];
     }
     await queueSave();
     updateNavCount();
     renderSaved();
     renderEditor();
+    renderFontDropdown();
+    updateFontStatusText();
     updateStorageUsage();
     setImportStatus(`Imported ${count} saved website${count === 1 ? '' : 's'}.`);
     return true;
@@ -791,14 +1022,39 @@ $('backToCurrent').addEventListener('click', () => {
   $('tabEditor').focus();
 });
 
+function handleFontDropdownKeydown(event) {
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    if (!fontDropdownOpen) openFontDropdown();
+    updateFontHighlight(highlightedFontIndex + 1);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    if (!fontDropdownOpen) openFontDropdown();
+    updateFontHighlight(highlightedFontIndex <= 0 ? visibleFontValues.length - 1 : highlightedFontIndex - 1);
+  } else if (event.key === 'Enter' && fontDropdownOpen && visibleFontValues.length > 0) {
+    event.preventDefault();
+    const pick =
+      highlightedFontIndex >= 0 && highlightedFontIndex < visibleFontValues.length
+        ? visibleFontValues[highlightedFontIndex]
+        : visibleFontValues[0];
+    selectFont(pick);
+    closeFontDropdown();
+  } else if (event.key === 'Escape' && fontDropdownOpen) {
+    event.preventDefault();
+    closeFontDropdown();
+  }
+}
+
 // Font Dropdown Trigger
 $('fontDropdownTrigger').addEventListener('click', (e) => {
   e.stopPropagation();
   toggleFontDropdown();
 });
+$('fontDropdownTrigger').addEventListener('keydown', handleFontDropdownKeydown);
 
 // Search input
 $('fontSearch').addEventListener('input', () => {
+  highlightedFontIndex = -1;
   if (!fontDropdownOpen) openFontDropdown();
   renderFontDropdown();
 });
@@ -806,6 +1062,8 @@ $('fontSearch').addEventListener('input', () => {
 $('fontSearch').addEventListener('focus', () => {
   if (!fontDropdownOpen) openFontDropdown();
 });
+
+$('fontSearch').addEventListener('keydown', handleFontDropdownKeydown);
 
 // Click outside to close font dropdown
 document.addEventListener('click', (e) => {
@@ -841,9 +1099,42 @@ window.addEventListener('beforeunload', () => {
   }
 });
 
+async function mergeFromSyncStorage() {
+  if (!chrome.storage?.sync?.get) return false;
+  try {
+    const remote = await chrome.storage.sync.get('sites');
+    const rawSync =
+      remote?.sites && typeof remote.sites === 'object' && !Array.isArray(remote.sites)
+        ? remote.sites
+        : {};
+    let merged = false;
+    for (const [host, config] of Object.entries(rawSync)) {
+      if (!CT.validateHost(host) || !config || typeof config !== 'object' || Array.isArray(config)) continue;
+      const key = host.toLowerCase();
+      const normalized = CT.normalizedSite(config);
+      if (!sites[key] || normalized.updatedAt > (sites[key].updatedAt || 0)) {
+        sites[key] = normalized;
+        merged = true;
+      }
+    }
+    return merged;
+  } catch (err) {
+    console.warn('[coral.type] Sync storage read failed:', err);
+    return false;
+  }
+}
+
 // Cloud Sync
 $('syncToggle').addEventListener('change', async () => {
   useSync = $('syncToggle').checked;
+  if (useSync) {
+    const merged = await mergeFromSyncStorage();
+    if (merged) {
+      updateNavCount();
+      renderEditor();
+      if (page === 'saved') renderSaved();
+    }
+  }
   await queueSave();
   setStatus(useSync ? 'Device sync enabled' : 'Device sync disabled');
 });
@@ -855,6 +1146,11 @@ function useManualFont() {
     $('custom').focus();
     return;
   }
+  if (!isCustomFont(font)) {
+    customFonts.push(font);
+    updateFontStatusText();
+    queueSave();
+  }
   $('fontSearch').value = '';
   updateDraft({ font });
   $('custom').value = '';
@@ -865,10 +1161,10 @@ $('custom').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') useManualFont();
 });
 
-// Bulk controls in Saved panel
+// Bulk controls in Saved panel (only affects currently visible/filtered sites)
 $('selectAll').addEventListener('change', () => {
   const checked = $('selectAll').checked;
-  for (const host of Object.keys(sites)) {
+  for (const host of getFilteredSavedHosts()) {
     if (checked) selectedSites.add(host);
     else selectedSites.delete(host);
   }
@@ -887,10 +1183,11 @@ $('reloadPage').addEventListener('click', reloadCurrentPage);
 $('reset').addEventListener('click', async () => {
   if (!editingHost || applying) return;
   if (!sites[editingHost]) {
+    clearLivePreview();
     renderEditor();
     return;
   }
-  if (!confirm(`Restore ${editingHost} to its original font and remove its saved settings?`)) return;
+  if (!requireInlineConfirm($('reset'), 'Confirm?')) return;
 
   const host = editingHost;
   undoState = { host, config: structuredClone(sites[host]) };
@@ -898,6 +1195,7 @@ $('reset').addEventListener('click', async () => {
 
   try {
     await queueSave();
+    clearLivePreview();
     updateNavCount();
     if (editingHost === host) renderEditor();
     setStatus('Website restored to original font');
@@ -963,11 +1261,15 @@ $('importDropzone').addEventListener('drop', async (event) => {
     'sites',
     'favoriteFonts',
     'recentFonts',
+    'customFonts',
     'useSync',
   ]);
 
   favoriteFonts = Array.isArray(stored.favoriteFonts) ? stored.favoriteFonts : [];
   recentFonts = Array.isArray(stored.recentFonts) ? stored.recentFonts : [];
+  customFonts = Array.isArray(stored.customFonts)
+    ? stored.customFonts.map((f) => CT.safeFont(f)).filter(Boolean)
+    : [];
   useSync = Boolean(stored.useSync);
   $('syncToggle').checked = useSync;
 
@@ -980,6 +1282,11 @@ $('importDropzone').addEventListener('drop', async (event) => {
     if (CT.validateHost(host) && config && typeof config === 'object' && !Array.isArray(config)) {
       sites[host.toLowerCase()] = CT.normalizedSite(config);
     }
+  }
+
+  if (useSync) {
+    const merged = await mergeFromSyncStorage();
+    if (merged) await queueSave();
   }
 
   initialized = true;
