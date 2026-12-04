@@ -178,8 +178,22 @@
       <div class="backup-actions">
         <button id="exportSettings" class="outline-btn" type="button">Export JSON</button>
         <button id="importSettings" class="outline-btn" type="button">Import JSON</button>
-        <input id="importFile" type="file" accept=".json,application/json" hidden>
+        <input id="importFile" type="file" accept=".json,application/json" class="sr-only">
       </div>
+      <div class="import-panel" id="importPanel" hidden>
+        <div class="import-dropzone" id="importDropzone">
+          <p>Drop a <code>coral.type</code> JSON backup here, or choose a file.</p>
+          <button id="importChooseFile" class="outline-btn" type="button">Choose JSON file</button>
+        </div>
+        <label class="field-label" for="importJsonText">
+          Or paste JSON
+          <textarea id="importJsonText" class="import-textarea" rows="4" spellcheck="false" placeholder='{"sites": {"example.com": {"font": "Georgia", ...}}}'></textarea>
+        </label>
+        <div class="import-panel-actions">
+          <button id="importJsonApply" class="primary-action" type="button">Import pasted JSON</button>
+        </div>
+      </div>
+      <p class="import-status" id="importStatus" aria-live="polite" hidden></p>
       <p class="storage-indicator" id="storageUsage"></p>
     </section>
   </main>

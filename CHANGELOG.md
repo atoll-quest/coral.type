@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.3
+
+- Fixed **Import JSON** on Chromium and Gecko (Firefox/Zen): clicking **Import JSON** in the popup now opens `coral.type` in a full browser tab so the OS file picker doesn't dismiss the popup before importing, with drag-and-drop, file chooser, paste-JSON support, inline status feedback (no `alert()`), and live updates to the saved counter and editor.
+
 ## v2.1.2
 
 - Fixed **Text size** scaling on both Chromium and Gecko (Firefox) browsers: instead of only setting `font-size` on `body` (which was overridden by explicit `px`/`rem` rules on most websites), `coral.type` now scales text elements proportionally from their computed size via `--ct-scale` without compounding, including inside Shadow DOM and targeted CSS selectors, and restores original sizes cleanly on reset.

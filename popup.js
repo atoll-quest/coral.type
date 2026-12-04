@@ -690,32 +690,48 @@ function downloadSettings() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function importSettings(file) {
-  if (!file || file.size > 1024 * 1024) {
-    alert('Choose a JSON file smaller than 1 MB.');
-    return;
+function setImportStatus(message, isError = false) {
+  const el = $('importStatus');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle('error', isError);
+  el.hidden = !message;
+}
+
+async function importSettingsFromText(text, byteLength) {
+  const size = Number.isFinite(byteLength) ? byteLength : new Blob([text]).size;
+  if (!text || !text.trim() || size > 1024 * 1024) {
+    setImportStatus('Choose a JSON backup smaller than 1 MB.', true);
+    return false;
   }
   // Storage quota check
   if (chrome.storage?.local?.getBytesInUse) {
     try {
       const bytes = await chrome.storage.local.getBytesInUse();
-      if (bytes + file.size > 8 * 1024 * 1024) {
-        alert('Storage is nearly full. Remove some saved websites before importing.');
-        return;
+      if (bytes + size > 8 * 1024 * 1024) {
+        setImportStatus('Storage is nearly full. Remove some saved websites before importing.', true);
+        return false;
       }
     } catch { /* proceed */ }
   }
 
   try {
-    const parsed = JSON.parse(await file.text());
-    if (!parsed || typeof parsed !== 'object' || !parsed.sites || typeof parsed.sites !== 'object' || Array.isArray(parsed.sites)) {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       throw new Error('Invalid backup');
     }
+    const rawSites =
+      parsed.sites && typeof parsed.sites === 'object' && !Array.isArray(parsed.sites)
+        ? parsed.sites
+        : parsed;
     let count = 0;
-    for (const [host, config] of Object.entries(parsed.sites)) {
+    for (const [host, config] of Object.entries(rawSites)) {
       if (!CT.validateHost(host) || !config || typeof config !== 'object' || Array.isArray(config)) continue;
       sites[host.toLowerCase()] = CT.normalizedSite(config);
       count++;
+    }
+    if (count === 0 && !parsed.sites) {
+      throw new Error('Invalid backup');
     }
     if (Array.isArray(parsed.favoriteFonts)) {
       favoriteFonts = [...new Set([...favoriteFonts, ...parsed.favoriteFonts])];
@@ -724,11 +740,29 @@ async function importSettings(file) {
       recentFonts = [...new Set([...recentFonts, ...parsed.recentFonts])].slice(0, 10);
     }
     await queueSave();
+    updateNavCount();
     renderSaved();
+    renderEditor();
     updateStorageUsage();
-    alert(`Imported ${count} saved websites.`);
+    setImportStatus(`Imported ${count} saved website${count === 1 ? '' : 's'}.`);
+    return true;
   } catch {
-    alert('Cannot import this file. Check that it is a coral.type JSON backup.');
+    setImportStatus('Cannot import this JSON. Check that it is a valid coral.type backup.', true);
+    return false;
+  }
+}
+
+async function importSettings(file) {
+  if (!file) return;
+  if (file.size > 1024 * 1024) {
+    setImportStatus('Choose a JSON file smaller than 1 MB.', true);
+    return;
+  }
+  try {
+    const text = await file.text();
+    await importSettingsFromText(text, file.size);
+  } catch {
+    setImportStatus('Could not read the selected file.', true);
   }
 }
 
@@ -873,11 +907,45 @@ $('reset').addEventListener('click', async () => {
   }
 });
 
+const isImportTab = new URLSearchParams(location.search).get('mode') === 'import';
+if (isImportTab) {
+  document.documentElement.classList.add('tab-view');
+}
+
 $('exportSettings').addEventListener('click', downloadSettings);
-$('importSettings').addEventListener('click', () => $('importFile').click());
+$('importSettings').addEventListener('click', () => {
+  // Opening a native file picker inside a toolbar popup dismisses the popup on macOS and Gecko browsers.
+  // Open the extension in a full tab so file picking and drag-and-drop work reliably everywhere.
+  if (!isImportTab && chrome.tabs?.create && chrome.runtime?.getURL) {
+    chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?mode=import') });
+    return;
+  }
+  $('importPanel').hidden = false;
+  $('importFile').click();
+});
+$('importChooseFile').addEventListener('click', () => $('importFile').click());
 $('importFile').addEventListener('change', async () => {
-  await importSettings($('importFile').files?.[0]);
+  const file = $('importFile').files?.[0];
   $('importFile').value = '';
+  if (file) await importSettings(file);
+});
+$('importJsonApply').addEventListener('click', async () => {
+  const text = $('importJsonText').value;
+  const ok = await importSettingsFromText(text);
+  if (ok) $('importJsonText').value = '';
+});
+$('importDropzone').addEventListener('dragover', (event) => {
+  event.preventDefault();
+  $('importDropzone').classList.add('drag-over');
+});
+$('importDropzone').addEventListener('dragleave', () => {
+  $('importDropzone').classList.remove('drag-over');
+});
+$('importDropzone').addEventListener('drop', async (event) => {
+  event.preventDefault();
+  $('importDropzone').classList.remove('drag-over');
+  const file = event.dataTransfer?.files?.[0];
+  if (file) await importSettings(file);
 });
 
 /* ─── Initialization ───────────────────────────────────────── */
@@ -917,6 +985,10 @@ $('importFile').addEventListener('change', async () => {
   initialized = true;
   updateNavCount();
   renderEditor();
+  if (isImportTab) {
+    $('importPanel').hidden = false;
+    setPage('saved');
+  }
   listInstalledFonts();
   updateStorageUsage();
 })().catch((error) => {
